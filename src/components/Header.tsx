@@ -179,7 +179,6 @@ const Header: React.FC = () => {
       name: "Game Info",
       items: [
         { name: "Station List", path: "/stations" },
-        { name: "Side Quest List", path: "/sidequests" },
         { name: "DIVIDER", path: "", isDivider: true },
         { name: "Annotated MRT Map", path: "/mrt-map", isExternal: false },
       ],
