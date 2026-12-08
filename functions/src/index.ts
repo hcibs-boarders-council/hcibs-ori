@@ -819,19 +819,21 @@ export const submitScore = onCall(
                 const sgTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Singapore" }));
                 const hours = sgTime.getHours();
                 const minutes = sgTime.getMinutes();
-                const isBefore330 = hours < 15 || (hours === 15 && minutes < 30);
+                const earlyBird = hours >= 11 && hours < 12;
+                const lateGame = (hours === 16 && minutes >= 30) || (hours > 16 && hours < 18);
+                //const isBefore330 = hours < 15 || (hours === 15 && minutes < 30);
                 
                 let bonusPoints = 0;
                 let bonusName = "";
                 
                 if (bonusType === "early-bird") {
-                    if (isBefore330) {
-                        bonusPoints = stationData?.type === "manned" ? 150 : 100;
+                    if (earlyBird) {
+                        bonusPoints = stationData?.type === "manned" ? 100 : 50;
                         bonusName = "Early-Bird";
                     }
                 } else if (bonusType === "late-game") {
-                    if (!isBefore330) {
-                        bonusPoints = stationData?.type === "manned" ? 200 : 100;
+                    if (lateGame) {
+                        bonusPoints = stationData?.type === "manned" ? 100 : 50;
                         bonusName = "Late-Game";
                     }
                 }
