@@ -940,7 +940,7 @@ export const OglJourney: FC = () => {
             0
           );
           // No limit for "Others"
-          const isAreaFull = areaName === "Others" ? false : areaOccupancy >= 8;
+          const isAreaFull = areaName === "Others" ? false : areaOccupancy >= 10;
 
           // 2. Check Prerequisites (All manned stations in this area)
           const prereqStationIds = areaStations
@@ -965,7 +965,7 @@ export const OglJourney: FC = () => {
               >
                 <span>{areaName}</span>
                 <Typography variant="caption" sx={{ alignSelf: "center" }}>
-                  {areaName === "Others" ? "" : `${areaOccupancy}/8 Groups`}
+                  {areaName === "Others" ? "" : `${areaOccupancy}/10 Groups`}
                 </Typography>
               </ListSubheader>
               {areaStations.map((s) => {
@@ -1190,7 +1190,7 @@ export const OglJourney: FC = () => {
 
             const areaStations = stations.filter(s => (s.area || "Others") === (currentS.area || "Others"));
             const areaOccupancy = areaStations.reduce((sum, s) => sum + (s.travelingCount || 0) + (s.arrivedCount || 0), 0);
-            const isAreaFull = areaOccupancy >= 8;
+            const isAreaFull = areaOccupancy >= 10;
             
             if (isStationFull) {
               return (
@@ -1238,7 +1238,7 @@ export const OglJourney: FC = () => {
 
                 const areaStations = stations.filter(s => (s.area || "Others") === (currentS.area || "Others"));
                 const areaOccupancy = areaStations.reduce((sum, s) => sum + (s.travelingCount || 0) + (s.arrivedCount || 0), 0);
-                return areaOccupancy >= 8;
+                return areaOccupancy >= 10;
               })()
             }
           >

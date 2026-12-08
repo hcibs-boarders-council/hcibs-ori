@@ -333,7 +333,7 @@ export const AdminDashboard: FC = () => {
                                 0
                               )
                             }
-                            {`/8)`}
+                            {`/10)`}
                           </>
                         )}
                       </TableCell>
