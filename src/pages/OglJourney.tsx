@@ -438,7 +438,7 @@ export const OglJourney: FC = () => {
       // Check Area Capacity
       const areaStations = stations.filter(s => (s.area || "Others") === (currentS.area || "Others"));
       const areaOccupancy = areaStations.reduce((sum, s) => sum + (s.travelingCount || 0) + (s.arrivedCount || 0), 0);
-      if (areaOccupancy >= 8) {
+      if (areaOccupancy >= 10) {
         alert(`Area '${currentS.area}' is full! Please choose another.`);
         setTravelDialogOpen(false);
         setSelectedStation(null);
