@@ -229,11 +229,11 @@ const Header: React.FC = () => {
         name: "My Journey",
         path: "/ogl/journey",
       });
-      roleLinks.push({
-        type: "link",
-        name: "Side Quests",
-        path: "/ogl/sidequests",
-      });
+      // roleLinks.push({
+      //   type: "link",
+      //   name: "Side Quests",
+      //   path: "/ogl/sidequests",
+      // });
     }
   }
 
