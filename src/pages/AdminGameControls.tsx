@@ -13,7 +13,7 @@ import {
   DialogActions,
   TextField,
 } from "@mui/material";
-import { doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDocs, onSnapshot } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { db } from "../firebase";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
@@ -29,6 +29,7 @@ export const AdminGameControls: FC = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirm, setResetConfirm] = useState("");
+  const [closeStationsOpen, setCloseStationsOpen] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, "game", "config"), (docSnap) => {
@@ -68,6 +69,60 @@ export const AdminGameControls: FC = () => {
       alert("Game has been reset.");
     } catch (err: any) {
       alert(`Error: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCloseStations = async () => {
+    setActionLoading(true);
+    try {
+      const stationsSnapshot = await getDocs(collection(db, "stations"));
+      const stationsToClose = stationsSnapshot.docs.filter(
+        (station) =>
+          station.data().type !== "ending_location" &&
+          station.data().status !== "CLOSED_PERMANENTLY"
+      );
+      const alreadyClosedCount = stationsSnapshot.docs.filter(
+        (station) =>
+          station.data().type !== "ending_location" &&
+          station.data().status === "CLOSED_PERMANENTLY"
+      ).length;
+      const updateStatus = httpsCallable(
+        getFunctions(undefined, "asia-southeast1"),
+        "updateStationStatus"
+      );
+      let closedCount = 0;
+      const failures: string[] = [];
+
+      for (const station of stationsToClose) {
+        try {
+          await updateStatus({
+            stationId: station.id,
+            newStatus: "CLOSED_PERMANENTLY",
+          });
+          closedCount += 1;
+        } catch (error) {
+          const stationName = station.data().name || station.id;
+          const message =
+            error instanceof Error ? error.message : "Unknown error";
+          failures.push(`${stationName}: ${message}`);
+        }
+      }
+
+      setCloseStationsOpen(false);
+      if (failures.length > 0) {
+        alert(
+          `Closed ${closedCount} station(s); ${alreadyClosedCount} were already closed. ${failures.length} station(s) failed:\n${failures.join("\n")}`
+        );
+      } else {
+        alert(
+          `Closed ${closedCount} station(s); ${alreadyClosedCount} were already closed. Ending-location stations were not changed.`
+        );
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      alert(`Error closing stations: ${message}`);
     } finally {
       setActionLoading(false);
     }
@@ -191,7 +246,33 @@ export const AdminGameControls: FC = () => {
         >
           <WarningIcon /> Danger Zone
         </Typography>
-        
+
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h6" gutterBottom sx={{ color: "#473321" }}>
+            Permanently Close Stations
+          </Typography>
+          <Typography paragraph sx={{ color: "#473321" }}>
+            Permanently close every station except those with type
+            {" "}<strong>ending_location</strong>. Ending-location stations will
+            remain unchanged.
+          </Typography>
+          <Button
+            variant="outlined"
+            disabled={actionLoading}
+            sx={{
+              color: "#c62828",
+              borderColor: "#c62828",
+              "&:hover": {
+                borderColor: "#b71c1c",
+                bgcolor: "#ffebee",
+              },
+            }}
+            onClick={() => setCloseStationsOpen(true)}
+          >
+            CLOSE ALL OTHER STATIONS PERMANENTLY
+          </Button>
+        </Box>
+
         {/* Reset Game Section */}
         <Box sx={{ mb: 4 }}>
           <Typography paragraph sx={{ color: "#473321" }}>
@@ -220,6 +301,47 @@ export const AdminGameControls: FC = () => {
           </Button>
         </Box>
       </Box>
+
+      <Dialog
+        open={closeStationsOpen}
+        onClose={() => !actionLoading && setCloseStationsOpen(false)}
+      >
+        <DialogTitle sx={{ color: "#c62828" }}>
+          Permanently close all other stations?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            This will set every station except ending-location stations to
+            CLOSED PERMANENTLY. This action cannot be undone from this screen.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setCloseStationsOpen(false)}
+            disabled={actionLoading}
+            sx={{ color: "#8d6e63" }}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleCloseStations}
+            variant="contained"
+            disabled={actionLoading}
+            sx={{
+              bgcolor: "#c62828",
+              "&:hover": {
+                bgcolor: "#b71c1c",
+              },
+            }}
+          >
+            {actionLoading ? (
+              <CircularProgress size={24} />
+            ) : (
+              "CONFIRM PERMANENT CLOSURE"
+            )}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Dialog - keep mostly the same but update button colors */}
       <Dialog open={resetOpen} onClose={() => setResetOpen(false)}>
