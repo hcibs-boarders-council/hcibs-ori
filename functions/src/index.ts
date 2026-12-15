@@ -1982,7 +1982,13 @@ export const zipTaskSubmissions = onCall(
     memory: "1GiB",
     region: "asia-southeast1",
   },
-  async (request: CallableRequest<{ taskId: string; taskName: string }>) => {
+  async (
+    request: CallableRequest<{
+      taskId: string;
+      taskName: string;
+      groupId?: string;
+    }>
+  ) => {
     // 1. AUTH CHECK (Now works perfectly because it's onCall)
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Must be logged in.");
@@ -1997,7 +2003,7 @@ export const zipTaskSubmissions = onCall(
       throw new HttpsError("permission-denied", "Admin only.");
     }
 
-    const { taskId, taskName } = request.data;
+    const { taskId, taskName, groupId } = request.data;
     if (!taskId)
       throw new HttpsError("invalid-argument", "taskId is required.");
 
@@ -2029,6 +2035,7 @@ export const zipTaskSubmissions = onCall(
 
       for (const doc of allLogs) {
         const data = doc.data();
+        if (groupId && data.groupId !== groupId) continue;
         if (data.submissionUrl) {
           const urls = Array.isArray(data.submissionUrl)
             ? data.submissionUrl

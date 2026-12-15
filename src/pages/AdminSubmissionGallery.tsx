@@ -46,7 +46,7 @@ export const AdminSubmissionGallery: FC = () => {
   const [groups, setGroups] = useState<Record<string, Group>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
 
@@ -125,18 +125,22 @@ export const AdminSubmissionGallery: FC = () => {
     };
   }, []);
 
-  // 2. GROUP SUBMISSIONS BY TASK
-  const submissionsByTask = useMemo(() => {
+  // 2. GROUP SUBMISSIONS BY GROUP
+  const submissionsByGroup = useMemo(() => {
     const grouped: Record<string, Submission[]> = {};
     for (const sub of submissions) {
-      if (!grouped[sub.sourceId]) grouped[sub.sourceId] = [];
-      grouped[sub.sourceId].push(sub);
+      if (!grouped[sub.groupId]) grouped[sub.groupId] = [];
+      grouped[sub.groupId].push(sub);
     }
     return Object.entries(grouped).sort(([, a], [, b]) => b.length - a.length);
   }, [submissions]);
 
   // --- HANDLER FOR ZIP DOWNLOAD ---
-  const handleDownloadZip = async (taskId: string, taskName: string) => {
+  const handleDownloadZip = async (
+    taskId: string,
+    taskName: string,
+    groupId: string
+  ) => {
     setZipLoading(true);
     setZipError(null);
     try {
@@ -144,7 +148,7 @@ export const AdminSubmissionGallery: FC = () => {
       // Note: functions is already initialized with 'asia-southeast1' in ../firebase
       const zipFn = httpsCallable(firebaseFunctions, "zipTaskSubmissions");
 
-      const result = await zipFn({ taskId, taskName });
+      const result = await zipFn({ taskId, taskName, groupId });
       const { url } = result.data as any;
 
       if (!url) throw new Error("No URL returned.");
@@ -292,21 +296,28 @@ export const AdminSubmissionGallery: FC = () => {
   };
 
   const renderDetailView = () => {
-    const taskSubs = submissions
-      .filter((s) => s.sourceId === selectedTaskId)
+    const groupSubs = submissions
+      .filter((submission) => submission.groupId === selectedGroupId)
       .sort(
         (a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0)
-      ); // Sort by timestamp
-    const taskName = tasks[selectedTaskId!]?.name || "Unknown Task";
+      );
+    const submissionsByTask: Record<string, Submission[]> = {};
+    for (const submission of groupSubs) {
+      if (!submissionsByTask[submission.sourceId]) {
+        submissionsByTask[submission.sourceId] = [];
+      }
+      submissionsByTask[submission.sourceId].push(submission);
+    }
+    const groupName = groups[selectedGroupId!]?.name || "Unknown Group";
 
     return (
       <Box>
         <Button
           startIcon={<ChevronLeftIcon />}
-          onClick={() => setSelectedTaskId(null)}
+          onClick={() => setSelectedGroupId(null)}
           sx={{ mb: 2 }}
         >
-          Back to Gallery
+          Back to Groups
         </Button>
         <Paper sx={{ p: 3, mb: 4, borderRadius: 3, boxShadow: 2 }}>
           <Box
@@ -320,28 +331,12 @@ export const AdminSubmissionGallery: FC = () => {
             }}
           >
             <Typography variant="h5" component="h2">
-              {taskName}
+              {groupName}
             </Typography>
-            <Box>
-              <Chip
-                label={`${taskSubs.length} submission(s)`}
-                color="primary"
-                sx={{ mr: 2 }}
-              />
-              <Button
-                variant="outlined"
-                startIcon={
-                  zipLoading ? <CircularProgress size={20} /> : <DownloadIcon />
-                }
-                disabled={
-                  zipLoading ||
-                  taskSubs.filter((s) => s.submissionUrl).length === 0
-                }
-                onClick={() => handleDownloadZip(selectedTaskId!, taskName)}
-              >
-                Download Files (.zip)
-              </Button>
-            </Box>
+            <Chip
+              label={`${groupSubs.length} submission(s)`}
+              color="primary"
+            />
           </Box>
 
           {zipError && (
@@ -351,30 +346,78 @@ export const AdminSubmissionGallery: FC = () => {
           )}
 
           <Divider sx={{ mb: 3 }} />
-          <Box
-            sx={{
-              display: "grid",
-              gap: 2,
-              gridTemplateColumns: {
-                xs: "1fr",
-                sm: "repeat(2, 1fr)",
-                md: "repeat(3, 1fr)",
-              },
-            }}
-          >
-            {taskSubs.map(renderSubmissionCard)}
-          </Box>
+          {Object.entries(submissionsByTask).map(([taskId, taskSubs]) => {
+            const taskName = tasks[taskId]?.name || "Unknown Task";
+            return (
+              <Box key={taskId} sx={{ mb: 4 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    mb: 2,
+                    flexWrap: "wrap",
+                    gap: 2,
+                  }}
+                >
+                  <Typography variant="h6" component="h3">
+                    {taskName}
+                  </Typography>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Chip
+                      label={`${taskSubs.length} submission(s)`}
+                      size="small"
+                    />
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={
+                        zipLoading ? (
+                          <CircularProgress size={20} />
+                        ) : (
+                          <DownloadIcon />
+                        )
+                      }
+                      disabled={
+                        zipLoading ||
+                        taskSubs.filter((submission) => submission.submissionUrl)
+                          .length === 0
+                      }
+                      onClick={() =>
+                        handleDownloadZip(taskId, taskName, selectedGroupId!)
+                      }
+                    >
+                      Download Files (.zip)
+                    </Button>
+                  </Box>
+                </Box>
+                <Box
+                  sx={{
+                    display: "grid",
+                    gap: 2,
+                    gridTemplateColumns: {
+                      xs: "1fr",
+                      sm: "repeat(2, 1fr)",
+                      md: "repeat(3, 1fr)",
+                    },
+                  }}
+                >
+                  {taskSubs.map(renderSubmissionCard)}
+                </Box>
+              </Box>
+            );
+          })}
         </Paper>
       </Box>
     );
   };
 
-  const renderTaskGrid = () => (
+  const renderGroupGrid = () => (
     <Box>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-        All file & text submissions from all groups, organized by task.
+        All file & text submissions, organized by group.
       </Typography>
-      {submissionsByTask.length === 0 && !loading && (
+      {submissionsByGroup.length === 0 && !loading && (
         <Alert severity="info">No submissions found yet.</Alert>
       )}
       <Box
@@ -389,10 +432,10 @@ export const AdminSubmissionGallery: FC = () => {
           },
         }}
       >
-        {submissionsByTask.map(([taskId, taskSubmissions]) => (
+        {submissionsByGroup.map(([groupId, groupSubmissions]) => (
           <Paper
-            key={taskId}
-            onClick={() => setSelectedTaskId(taskId)}
+            key={groupId}
+            onClick={() => setSelectedGroupId(groupId)}
             sx={{
               p: 2,
               borderRadius: 2,
@@ -403,10 +446,10 @@ export const AdminSubmissionGallery: FC = () => {
             }}
           >
             <Typography variant="h6" component="h2" noWrap>
-              {tasks[taskId]?.name || "Unknown Task"}
+              {groups[groupId]?.name || "Unknown Group"}
             </Typography>
             <Chip
-              label={`${taskSubmissions.length} submission(s)`}
+              label={`${groupSubmissions.length} submission(s)`}
               color="primary"
               size="small"
             />
@@ -433,7 +476,7 @@ export const AdminSubmissionGallery: FC = () => {
       >
         <CollectionsIcon fontSize="large" /> Submission Gallery
       </Typography>
-      {selectedTaskId ? renderDetailView() : renderTaskGrid()}
+      {selectedGroupId ? renderDetailView() : renderGroupGrid()}
     </Box>
   );
 };
