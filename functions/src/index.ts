@@ -1105,15 +1105,18 @@ export const oglStartTravel = onCall(
         // --- THE RACE CONDITION FIX ---
         // We check the LIVE count inside the frozen transaction
         // Station Capacity = Traveling + Arrived
-        const currentTraffic = (sData?.travelingCount || 0) + (sData?.arrivedCount || 0);
-        const MAX_GROUPS = 3; // Hard limit
+        const isEndingLocation = sData?.type === "ending_location";
+        if (!isEndingLocation) {
+            const currentTraffic = (sData?.travelingCount || 0) + (sData?.arrivedCount || 0);
+            const MAX_GROUPS = 3; // Hard limit
 
-        if (currentTraffic >= MAX_GROUPS) {
-            throw new HttpsError("resource-exhausted", "Station is full! Please choose another.");
+            if (currentTraffic >= MAX_GROUPS) {
+                throw new HttpsError("resource-exhausted", "Station is full! Please choose another.");
+            }
         }
 
         // --- NEW: AREA CAPACITY CHECK (RACE CONDITION FIX) ---
-        if (targetArea !== "Others") {
+        if (!isEndingLocation && targetArea !== "Others") {
             // Query all stations in this area within the transaction
             const areaQuery = db.collection("stations").where("area", "==", targetArea);
             const areaSnaps = await t.get(areaQuery);
@@ -1122,7 +1125,9 @@ export const oglStartTravel = onCall(
             areaSnaps.forEach(doc => {
                 const d = doc.data();
                 // Sum up traveling + arrived for each station in the area
-                currentAreaOccupancy += (d.travelingCount || 0) + (d.arrivedCount || 0);
+                if (d.type !== "ending_location") {
+                    currentAreaOccupancy += (d.travelingCount || 0) + (d.arrivedCount || 0);
+                }
             });
 
             const MAX_AREA_GROUPS = 8;
@@ -1249,6 +1254,7 @@ export const oglArrive = onCall(async (request: CallableRequest<void>) => {
       // Update Group
       transaction.update(groupRef, {
         status: "ARRIVED",
+        lunchLocation: admin.firestore.FieldValue.delete(),
       });
 
       // Update Station Count
@@ -1396,38 +1402,48 @@ export const oglDepart = onCall(async (request: CallableRequest<void>) => {
 // ===================================================================
 // 20. OGL TOGGLE LUNCH
 // ===================================================================
-export const oglToggleLunch = onCall(async (request: CallableRequest<void>) => {
-  if (!request.auth)
-    throw new HttpsError("unauthenticated", "Must be logged in.");
-  const userDoc = await admin
-    .firestore()
-    .collection("users")
-    .doc(request.auth.uid)
-    .get();
-  if (userDoc.data()?.role !== "OGL")
-    throw new HttpsError("permission-denied", "Only OGLs.");
-  const groupId = userDoc.data()?.groupId;
+export const oglToggleLunch = onCall(
+  async (request: CallableRequest<{ lunchLocation?: string }>) => {
+    if (!request.auth)
+      throw new HttpsError("unauthenticated", "Must be logged in.");
+    const userDoc = await admin
+      .firestore()
+      .collection("users")
+      .doc(request.auth.uid)
+      .get();
+    if (userDoc.data()?.role !== "OGL")
+      throw new HttpsError("permission-denied", "Only OGLs.");
+    const groupId = userDoc.data()?.groupId;
 
-  const groupDoc = await admin
-    .firestore()
-    .collection("groups")
-    .doc(groupId)
-    .get();
-  const currentStatus = groupDoc.data()?.status;
+    const groupDoc = await admin
+      .firestore()
+      .collection("groups")
+      .doc(groupId)
+      .get();
+    const currentStatus = groupDoc.data()?.status;
 
-  try {
-    if (currentStatus === "ON_LUNCH") {
-      await groupDoc.ref.update({ status: "IDLE" });
-    } else if (currentStatus === "IDLE") {
-      await groupDoc.ref.update({ status: "ON_LUNCH" });
-    } else {
-      throw new HttpsError("failed-precondition", "Can only lunch when IDLE.");
+    try {
+      if (currentStatus === "ON_LUNCH") {
+        await groupDoc.ref.update({ status: "IDLE" });
+      } else if (currentStatus === "IDLE") {
+        const lunchLocation = request.data?.lunchLocation?.trim();
+        if (!lunchLocation) {
+          throw new HttpsError(
+            "invalid-argument",
+            "Lunch location is required."
+          );
+        }
+        await groupDoc.ref.update({ status: "ON_LUNCH", lunchLocation });
+      } else {
+        throw new HttpsError("failed-precondition", "Can only lunch when IDLE.");
+      }
+      return { success: true };
+    } catch (error: any) {
+      if (error instanceof HttpsError) throw error;
+      throw new HttpsError("internal", error.message);
     }
-    return { success: true };
-  } catch (error: any) {
-    throw new HttpsError("internal", error.message);
   }
-});
+);
 
 // ===================================================================
 // 21. TOGGLE GAME STATUS (START / STOP)

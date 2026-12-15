@@ -262,6 +262,8 @@ export const OglJourney: FC = () => {
 
   const [travelDialogOpen, setTravelDialogOpen] = useState(false);
   const [warningDialogOpen, setWarningDialogOpen] = useState(false); // ADDED
+  const [lunchDialogOpen, setLunchDialogOpen] = useState(false);
+  const [lunchLocation, setLunchLocation] = useState("");
   const [selectedStation, setSelectedStation] = useState<StationData | null>(
     null
   );
@@ -414,8 +416,10 @@ export const OglJourney: FC = () => {
     try {
       const fn = httpsCallable(firebaseFunctions, name);
       await fn(data);
+      return true;
     } catch (err: any) {
       alert(`Error: ${err.message}`);
+      return false;
     } finally {
       setActionLoading(false);
     }
@@ -426,7 +430,11 @@ export const OglJourney: FC = () => {
 
     // Double check capacity before calling function
     const currentS = stations.find(s => s.id === selectedStation.id);
-    if (currentS && currentS.area !== "Others") {
+    if (
+      currentS &&
+      currentS.type !== "ending_location" &&
+      currentS.area !== "Others"
+    ) {
       const occupancy = (currentS.travelingCount || 0) + (currentS.arrivedCount || 0);
       if (occupancy >= 3) {
         alert("Station is full! Please choose another.");
@@ -437,7 +445,13 @@ export const OglJourney: FC = () => {
 
       // Check Area Capacity
       const areaStations = stations.filter(s => (s.area || "Others") === (currentS.area || "Others"));
-      const areaOccupancy = areaStations.reduce((sum, s) => sum + (s.travelingCount || 0) + (s.arrivedCount || 0), 0);
+      const areaOccupancy = areaStations.reduce(
+        (sum, s) =>
+          s.type === "ending_location"
+            ? sum
+            : sum + (s.travelingCount || 0) + (s.arrivedCount || 0),
+        0
+      );
       if (areaOccupancy >= 10) {
         alert(`Area '${currentS.area}' is full! Please choose another.`);
         setTravelDialogOpen(false);
@@ -469,7 +483,28 @@ export const OglJourney: FC = () => {
       await callFunction("oglDepart");
     }
   };
-  const handleToggleLunch = async () => await callFunction("oglToggleLunch");
+  const handleToggleLunch = async () => {
+    if (groupData?.status === "ON_LUNCH") {
+      await callFunction("oglToggleLunch");
+      return;
+    }
+
+    setLunchLocation("");
+    setLunchDialogOpen(true);
+  };
+
+  const handleStartLunch = async () => {
+    const location = lunchLocation.trim();
+    if (!location) return;
+
+    const succeeded = await callFunction("oglToggleLunch", {
+      lunchLocation: location,
+    });
+    if (succeeded) {
+      setLunchDialogOpen(false);
+      setLunchLocation("");
+    }
+  };
 
   const handleSubmitUnmanned = async (station: StationData) => {
     if (!profile?.groupId) return;
@@ -936,7 +971,10 @@ export const OglJourney: FC = () => {
 
           // 1. Calculate Area Occupancy (Limit: 8)
           const areaOccupancy = areaStations.reduce(
-            (sum, s) => sum + s.travelingCount + s.arrivedCount,
+            (sum, s) =>
+              s.type === "ending_location"
+                ? sum
+                : sum + s.travelingCount + s.arrivedCount,
             0
           );
           // No limit for "Others"
@@ -974,7 +1012,10 @@ export const OglJourney: FC = () => {
 
                 // 3. Station Capacity (Limit: 3)
                 const stationOccupancy = s.travelingCount + s.arrivedCount;
-                const isStationFull = areaName === "Others" ? false : stationOccupancy >= 3;
+                const isStationFull =
+                  s.type !== "ending_location" &&
+                  areaName !== "Others" &&
+                  stationOccupancy >= 3;
 
                 // 4. Progression Lock
                 const isPrereqStation = s.type === "manned";
@@ -1016,7 +1057,7 @@ export const OglJourney: FC = () => {
                   isDisabled = true;
                   statusLabel = "Full";
                   statusColor = "warning";
-                } else if (isAreaFull) {
+                } else if (isAreaFull && s.type !== "ending_location") {
                   isDisabled = true;
                   statusLabel = "Area Full";
                   statusColor = "warning";
@@ -1085,8 +1126,8 @@ export const OglJourney: FC = () => {
                                 color="text.secondary"
                                 sx={{ whiteSpace: "nowrap" }}
                               >
-                                {s.type === "ending_location" 
-                                  ? `(${s.travelingCount} arr)` 
+                                {s.type === "ending_location"
+                                  ? `(${s.travelingCount} incoming)`
                                   : `(${s.travelingCount} arr / ${s.arrivedCount} trav)`}
                               </Typography>
                               {/* Bonus Chip */}
@@ -1183,13 +1224,25 @@ export const OglJourney: FC = () => {
         <DialogContent>
           {(() => {
             const currentS = stations.find(s => s.id === selectedStation?.id);
-            if (!currentS || currentS.area === "Others") return null;
+            if (
+              !currentS ||
+              currentS.type === "ending_location" ||
+              currentS.area === "Others"
+            ) {
+              return null;
+            }
 
             const occupancy = (currentS.travelingCount || 0) + (currentS.arrivedCount || 0);
             const isStationFull = occupancy >= 3;
 
             const areaStations = stations.filter(s => (s.area || "Others") === (currentS.area || "Others"));
-            const areaOccupancy = areaStations.reduce((sum, s) => sum + (s.travelingCount || 0) + (s.arrivedCount || 0), 0);
+            const areaOccupancy = areaStations.reduce(
+              (sum, s) =>
+                s.type === "ending_location"
+                  ? sum
+                  : sum + (s.travelingCount || 0) + (s.arrivedCount || 0),
+              0
+            );
             const isAreaFull = areaOccupancy >= 10;
             
             if (isStationFull) {
@@ -1231,18 +1284,63 @@ export const OglJourney: FC = () => {
               actionLoading || 
               (() => {
                 const currentS = stations.find(s => s.id === selectedStation?.id);
-                if (!currentS || currentS.area === "Others") return false;
+                if (
+                  !currentS ||
+                  currentS.type === "ending_location" ||
+                  currentS.area === "Others"
+                ) {
+                  return false;
+                }
 
                 const occupancy = (currentS.travelingCount || 0) + (currentS.arrivedCount || 0);
                 if (occupancy >= 3) return true;
 
                 const areaStations = stations.filter(s => (s.area || "Others") === (currentS.area || "Others"));
-                const areaOccupancy = areaStations.reduce((sum, s) => sum + (s.travelingCount || 0) + (s.arrivedCount || 0), 0);
+                const areaOccupancy = areaStations.reduce(
+                  (sum, s) =>
+                    s.type === "ending_location"
+                      ? sum
+                      : sum + (s.travelingCount || 0) + (s.arrivedCount || 0),
+                  0
+                );
                 return areaOccupancy >= 10;
               })()
             }
           >
             Start Traveling
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={lunchDialogOpen}
+        onClose={() => setLunchDialogOpen(false)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>Where are you having lunch?</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>
+            Enter your lunch location before starting your break.
+          </DialogContentText>
+          <TextField
+            autoFocus
+            required
+            margin="dense"
+            label="Lunch location"
+            fullWidth
+            value={lunchLocation}
+            onChange={(event) => setLunchLocation(event.target.value)}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLunchDialogOpen(false)}>Cancel</Button>
+          <Button
+            onClick={handleStartLunch}
+            variant="contained"
+            disabled={!lunchLocation.trim() || actionLoading}
+          >
+            Go on Lunch
           </Button>
         </DialogActions>
       </Dialog>

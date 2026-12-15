@@ -40,7 +40,7 @@ import React from "react";
 interface StationData {
   id: string;
   name: string;
-  type: "manned" | "unmanned";
+  type: "manned" | "unmanned" | "ending_location";
   status: "OPEN" | "CLOSED_LUNCH" | "CLOSED_PERMANENTLY";
   travelingCount: number;
   arrivedCount: number;
@@ -56,6 +56,7 @@ interface GroupData {
   destinationId?: string;
   destinationEta?: string;
   lastStationId?: string;
+  lunchLocation?: string;
   totalScore: number;
 }
 
@@ -329,7 +330,10 @@ export const AdminDashboard: FC = () => {
                           <> {` (`}
                             {
                               areaStations.reduce(
-                                (sum, s) => sum + s.travelingCount + s.arrivedCount,
+                                (sum, s) =>
+                                  s.type === "ending_location"
+                                    ? sum
+                                    : sum + s.travelingCount + s.arrivedCount,
                                 0
                               )
                             }
@@ -364,9 +368,13 @@ export const AdminDashboard: FC = () => {
                           align="center"
                           sx={{
                             color:
-                              s.travelingCount > 3 ? "warning.main" : "inherit",
+                              s.type !== "ending_location" && s.travelingCount > 3
+                                ? "warning.main"
+                                : "inherit",
                             fontWeight:
-                              s.travelingCount > 3 ? "bold" : "normal",
+                              s.type !== "ending_location" && s.travelingCount > 3
+                                ? "bold"
+                                : "normal",
                           }}
                         >
                           {s.travelingCount}
@@ -375,13 +383,22 @@ export const AdminDashboard: FC = () => {
                           align="center"
                           sx={{
                             color:
-                              s.arrivedCount > 2 ? "error.main" : "inherit",
-                            fontWeight: s.arrivedCount > 2 ? "bold" : "normal",
+                              s.type !== "ending_location" && s.arrivedCount > 2
+                                ? "error.main"
+                                : "inherit",
+                            fontWeight:
+                              s.type !== "ending_location" && s.arrivedCount > 2
+                                ? "bold"
+                                : "normal",
                           }}
                         >
                           {s.arrivedCount}
                         </TableCell>
-                        <TableCell align="center">{`${s.arrivedCount}/3`}</TableCell>
+                        <TableCell align="center">
+                          {s.type === "ending_location"
+                            ? "Unlimited"
+                            : `${s.arrivedCount}/3`}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </React.Fragment>
@@ -410,15 +427,17 @@ export const AdminDashboard: FC = () => {
                 let destination = "-";
                 if (g.status === "ARRIVED") {
                   currentLocation = `📍 ${getStationName(g.destinationId)}`;
-                } else if (g.status === "TRAVELING") {
-                  currentLocation = g.lastStationId
-                    ? `Last: ${getStationName(g.lastStationId)}`
+                } else if (g.status === "ON_LUNCH") {
+                  currentLocation = g.lunchLocation
+                    ? `Lunch: ${g.lunchLocation}`
                     : "-";
+                } else if (g.lunchLocation) {
+                  currentLocation = `Last: ${g.lunchLocation}`;
+                } else if (g.lastStationId) {
+                  currentLocation = `Last: ${getStationName(g.lastStationId)}`;
+                }
+                if (g.status === "TRAVELING") {
                   destination = `➡️ ${getStationName(g.destinationId)}`;
-                } else {
-                  currentLocation = g.lastStationId
-                    ? `Last: ${getStationName(g.lastStationId)}`
-                    : "-";
                 }
 
                 return (
