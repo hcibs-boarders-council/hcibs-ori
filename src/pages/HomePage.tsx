@@ -223,7 +223,7 @@ export const HomePage: FC = () => {
                   textShadow: "0 10px 30px rgba(0,0,0,0.3)",
                 }}
               >
-                LUMOS
+                Chapter 1: The WaySpirit
               </Typography>
             </motion.div>
 
@@ -243,7 +243,7 @@ export const HomePage: FC = () => {
                   mx: "auto",
                 }}
               >
-                Orientation 2026
+                Orientation 2027
               </Typography>
             </motion.div>
 
@@ -319,7 +319,7 @@ export const HomePage: FC = () => {
                   display: "block",
                 }}
               >
-                The Prophecy
+                The Story
               </Typography>
 
               <Typography
@@ -331,7 +331,7 @@ export const HomePage: FC = () => {
                   fontWeight: "bold",
                 }}
               >
-                Awakening the Birdhouses
+                The Search for the Ancient Kingdom
               </Typography>
 
               <Typography
@@ -343,9 +343,10 @@ export const HomePage: FC = () => {
                   color: "text.secondary",
                 }}
               >
-                A surge of magic has swept across the city, awakening the four
-                ancient birdhouses, each tied to the power of light, flight, and
-                mythical birds.
+                Water. Earth. Fire. Air. Long ago, the four nations lived together on Earth. 
+                Then, everything changed when the wayspirit compass appeared. 
+                The spirits spoke of an ancient kingdom - one with power and knowledge so great that it can rival the Gods, 
+                but mysteriously vanished from the face of the Earth. 
               </Typography>
               <Typography
                 variant="body1"
@@ -356,10 +357,8 @@ export const HomePage: FC = () => {
                   color: "text.secondary",
                 }}
               >
-                The magic scattered across Singapore, turning everyday locations
-                into enchanted challenge sites. As new initiates, your team must
-                travel from station to station, completing tasks to gather Lumos
-                points and restore balance.
+                The spirits spoke of a revelation - that whoever finds this ancient kingdom shall inherit all of its works and wisdom, 
+                and unlock the secrets of a forgotten civilisation.
               </Typography>
               <Typography
                 variant="body1"
@@ -371,8 +370,7 @@ export const HomePage: FC = () => {
                   mt: 4,
                 }}
               >
-                "The team with the highest points will rise as the true
-                champions."
+                "The team with the highest points will discover this ancient kingdom."
               </Typography>
             </Paper>
           </motion.div>

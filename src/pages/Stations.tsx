@@ -160,15 +160,15 @@ export const StationsPage: FC = () => {
         <Grid container spacing={4} justifyContent="center">
           <Grid size={{ xs: 12, sm: 6 }} textAlign="center">
             <Typography variant="subtitle1" fontWeight="bold" color="#e65100">
-              Early-Bird (Before 3:30 PM)
+              Early-Bird (11:00AM - 12:00PM)
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Manned: <strong>+150 pts</strong> | Unmanned: <strong>+100 pts</strong>
+              Manned: <strong>+200 pts</strong> | Unmanned: <strong>+100 pts</strong>
             </Typography>
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }} textAlign="center">
             <Typography variant="subtitle1" fontWeight="bold" color="#e65100">
-              Late-Game (After 3:30 PM)
+              Late-Game (4:30PM - 6:00PM)
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Manned: <strong>+200 pts</strong> | Unmanned: <strong>+100 pts</strong>

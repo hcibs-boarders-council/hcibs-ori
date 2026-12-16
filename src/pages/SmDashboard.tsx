@@ -40,7 +40,7 @@ import ChatIcon from "@mui/icons-material/Chat";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import { SmActionModal, type GroupForModal } from "../components/SmActionModal";
 import { ChatWindow } from "../components/ChatWindow";
-import { RequestsList } from "../components/RequestsList";
+// import { RequestsList } from "../components/RequestsList";
 
 interface StationData {
   id: string;
@@ -646,9 +646,9 @@ export const SmDashboard: React.FC = () => {
       )}
 
       {/* === MY REQUESTS === */}
-      <Box sx={{ mt: 4 }}>
+      {/* <Box sx={{ mt: 4 }}>
         <RequestsList />
-      </Box>
+      </Box> */}
 
       {/* SM ANNOUNCEMENTS */}
       <Box sx={{ mt: 4 }}>

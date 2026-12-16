@@ -20,7 +20,8 @@ import {
   doc,
   onSnapshot,
   collection,
-  getCountFromServer,
+  // getCountFromServer,
+  getDocs,
   query,
   orderBy,
 } from "firebase/firestore";
@@ -29,7 +30,7 @@ import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 import CampaignIcon from "@mui/icons-material/Campaign";
 import LeaderboardIcon from "@mui/icons-material/Leaderboard";
 import { ProgressRing } from "../components/ProgressRing";
-import { RequestsList } from "../components/RequestsList";
+// import { RequestsList } from "../components/RequestsList";
 
 interface GroupData {
   name: string;
@@ -64,17 +65,20 @@ export const OglDashboard: FC = () => {
   const prevAnnounceId = useRef<string | null>(null);
   const isFirstLoad = useRef(true); // NEW
 
-  const [totalStations, setTotalStations] = useState(0);
-  const [totalSideQuests, setTotalSideQuests] = useState(0);
+  const [stationIds, setStationIds] = useState<string[]>([]);
+  // const [totalSideQuests, setTotalSideQuests] = useState(0);
 
   // 1. Fetch Totals (Run once on mount)
   useEffect(() => {
     const fetchTotals = async () => {
       try {
-        const sSnap = await getCountFromServer(collection(db, "stations"));
-        const sqSnap = await getCountFromServer(collection(db, "sideQuests"));
-        setTotalStations(sSnap.data().count);
-        setTotalSideQuests(sqSnap.data().count);
+        const sSnap = await getDocs(collection(db, "stations"));
+        // const sqSnap = await getCountFromServer(collection(db, "sideQuests"));
+        const nonEndingStationIds = sSnap.docs
+          .filter((station) => station.data().type !== "ending_location")
+          .map((station) => station.id);
+        setStationIds(nonEndingStationIds);
+        // setTotalSideQuests(sqSnap.data().count);
       } catch (err) {
         console.error("Error fetching totals:", err);
       }
@@ -326,14 +330,18 @@ export const OglDashboard: FC = () => {
           }}
         >
           <ProgressRing
-            completed={groupData?.completedStations?.length || 0}
-            total={totalStations}
+            completed={
+              groupData?.completedStations?.filter((stationId) =>
+                stationIds.includes(stationId)
+              ).length || 0
+            }
+            total={stationIds.length}
             label="Stations"
             color={theme.palette.primary.main}
           />
         </Paper>
         {/* Ring 2 */}
-        <Paper
+        {/* <Paper
           elevation={1} // Changed from default
           sx={{
             flex: 1,
@@ -352,13 +360,13 @@ export const OglDashboard: FC = () => {
             label="Side Quests"
             color={theme.palette.secondary.main}
           />
-        </Paper>
+        </Paper> */}
       </Box>
 
       {/* === MY REQUESTS === */}
-      <Box sx={{ mt: 6 }}>
+      {/* <Box sx={{ mt: 6 }}>
         <RequestsList />
-      </Box>
+      </Box> */}
 
       {/* === ANNOUNCEMENT LOG === */}
       <Box sx={{ mt: 4 }}>
