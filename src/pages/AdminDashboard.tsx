@@ -27,6 +27,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  where,
   // --- NEW IMPORTS ---
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -60,6 +61,12 @@ interface GroupData {
   totalScore: number;
 }
 
+interface OglUserData {
+  id: string;
+  displayName: string;
+  groupId?: string;
+}
+
 // --- NEW INTERFACE ---
 interface AnnouncementData {
   id: string;
@@ -83,6 +90,7 @@ export const AdminDashboard: FC = () => {
   const [tabValue, setTabValue] = useState(0);
   const [stations, setStations] = useState<StationData[]>([]);
   const [groups, setGroups] = useState<GroupData[]>([]);
+  const [ogls, setOgls] = useState<OglUserData[]>([]);
   const [loading, setLoading] = useState(true);
 
   // --- NEW STATE ---
@@ -190,6 +198,16 @@ export const AdminDashboard: FC = () => {
       );
       setGroups(list);
       setLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, "users"), where("role", "==", "OGL"));
+    const unsub = onSnapshot(q, (snap) => {
+      setOgls(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() } as OglUserData))
+      );
     });
     return () => unsub();
   }, []);
@@ -410,75 +428,84 @@ export const AdminDashboard: FC = () => {
       )}
 
       {tabValue === 1 && (
-        <TableContainer component={Paper}>
-          <Table size="small">
-            <TableHead sx={{ bgcolor: "#f5f5f5" }}>
-              <TableRow>
-                <TableCell>Group</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Current / Last Loc</TableCell>
-                <TableCell>Destination</TableCell>
-                <TableCell>ETA</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {groups.map((g) => {
-                let currentLocation = "-";
-                let destination = "-";
-                if (g.status === "ARRIVED") {
-                  currentLocation = `📍 ${getStationName(g.destinationId)}`;
-                } else if (g.status === "ON_LUNCH") {
-                  currentLocation = g.lunchLocation
-                    ? `Lunch: ${g.lunchLocation}`
-                    : "-";
-                } else if (g.lunchLocation) {
-                  currentLocation = `Last: ${g.lunchLocation}`;
-                } else if (g.lastStationId) {
-                  currentLocation = `Last: ${getStationName(g.lastStationId)}`;
-                }
-                if (g.status === "TRAVELING") {
-                  destination = `➡️ ${getStationName(g.destinationId)}`;
-                }
+        <>
+          <TableContainer component={Paper}>
+            <Table size="small">
+              <TableHead sx={{ bgcolor: "#f5f5f5" }}>
+                <TableRow>
+                  <TableCell>Group</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Current / Last Loc</TableCell>
+                  <TableCell>Destination</TableCell>
+                  <TableCell>ETA</TableCell>
+                  <TableCell>OGL</TableCell>
+                  <TableCell>Score</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {groups.map((g) => {
+                  let currentLocation = "-";
+                  let destination = "-";
+                  if (g.status === "ARRIVED") {
+                    currentLocation = `📍 ${getStationName(g.destinationId)}`;
+                  } else if (g.status === "ON_LUNCH") {
+                    currentLocation = g.lunchLocation
+                      ? `Lunch: ${g.lunchLocation}`
+                      : "-";
+                  } else if (g.lunchLocation) {
+                    currentLocation = `Last: ${g.lunchLocation}`;
+                  } else if (g.lastStationId) {
+                    currentLocation = `Last: ${getStationName(g.lastStationId)}`;
+                  }
+                  if (g.status === "TRAVELING") {
+                    destination = `➡️ ${getStationName(g.destinationId)}`;
+                  }
 
-                return (
-                  <TableRow key={g.id}>
-                    <TableCell sx={{ fontWeight: "bold" }}>{g.name}</TableCell>
-                    <TableCell>
-                      {g.status === "TRAVELING" && (
-                        <Chip
-                          icon={<DirectionsRunIcon />}
-                          label="Traveling"
-                          color="info"
-                          size="small"
-                        />
-                      )}
-                      {g.status === "ARRIVED" && (
-                        <Chip
-                          icon={<LocationOnIcon />}
-                          label="Arrived"
-                          color="success"
-                          size="small"
-                        />
-                      )}
-                      {g.status === "ON_LUNCH" && (
-                        <Chip
-                          icon={<RestaurantIcon />}
-                          label="On Lunch"
-                          color="warning"
-                          size="small"
-                        />
-                      )}
-                      {g.status === "IDLE" && <Chip label="Idle" size="small" />}
-                    </TableCell>
-                    <TableCell>{currentLocation}</TableCell>
-                    <TableCell>{destination}</TableCell>
-                    <TableCell>{g.destinationEta || "-"}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                  return (
+                    <TableRow key={g.id}>
+                      <TableCell sx={{ fontWeight: "bold" }}>{g.name}</TableCell>
+                      <TableCell>
+                        {g.status === "TRAVELING" && (
+                          <Chip
+                            icon={<DirectionsRunIcon />}
+                            label="Traveling"
+                            color="info"
+                            size="small"
+                          />
+                        )}
+                        {g.status === "ARRIVED" && (
+                          <Chip
+                            icon={<LocationOnIcon />}
+                            label="Arrived"
+                            color="success"
+                            size="small"
+                          />
+                        )}
+                        {g.status === "ON_LUNCH" && (
+                          <Chip
+                            icon={<RestaurantIcon />}
+                            label="On Lunch"
+                            color="warning"
+                            size="small"
+                          />
+                        )}
+                        {g.status === "IDLE" && <Chip label="Idle" size="small" />}
+                      </TableCell>
+                      <TableCell>{currentLocation}</TableCell>
+                      <TableCell>{destination}</TableCell>
+                      <TableCell>{g.destinationEta || "-"}</TableCell>
+                      <TableCell>
+                        {ogls.find((ogl) => ogl.groupId === g.id)?.displayName || "Unassigned"}
+                      </TableCell>
+                      <TableCell>{g.totalScore || "0"}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+        </>
       )}
 
       {/* === NEW: ADMIN ANNOUNCEMENTS VIEW (MOVED HERE) === */}
