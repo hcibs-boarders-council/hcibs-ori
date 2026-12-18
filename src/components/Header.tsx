@@ -260,7 +260,7 @@ const Header: React.FC = () => {
       >
         <Box
           component="img"
-          src="/logo.png"
+          src="/logo2027.png"
           alt="HCIBSO Logo"
           sx={{ height: 32, width: "auto" }}
         />
@@ -373,7 +373,7 @@ const Header: React.FC = () => {
           >
             <Box
               component="img"
-              src="/logo.png"
+              src="/logo2027.png"
               alt="HCIBSO Logo"
               sx={{
                 height: { xs: 32, sm: 40 },

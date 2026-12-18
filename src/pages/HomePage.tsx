@@ -194,7 +194,7 @@ export const HomePage: FC = () => {
             >
               <Box
                 component="img"
-                src="/logo.png"
+                src="/logo2027.png"
                 alt="Logo"
                 sx={{
                   width: 150,
